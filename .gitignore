@@ -1,0 +1,8 @@
+.env
+*.log
+*.csv
+*.json
+!.github/**/*.json
+.vscode/
+.DS_Store
+Thumbs.db

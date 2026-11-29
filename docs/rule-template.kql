@@ -1,0 +1,26 @@
+// =============================================================
+// Name:        <short descriptive name>
+// ID:          <AIA-category>-<nn>
+// Platform:    Microsoft Sentinel | Defender XDR
+// Status:      experimental
+// Category:    <AIA-1 .. AIA-6>
+// MITRE ATT&CK: <Txxxx.xxx>
+// MITRE ATLAS:  <AML.Txxxx or n/a>
+// Tables:      <tables used>
+// Author:      <name>
+// Created:     <YYYY-MM-DD>
+//
+// Hypothesis:
+//   <What behavior are we assuming, and why does it separate an
+//    automated/LLM-driven actor from a human or normal tooling?>
+//
+// Known false positives:
+//   <admin scripts, EDR, scanners, vendors, ...>
+//
+// Tuning notes:
+//   <which thresholds to adjust and in which direction>
+// =============================================================
+let lookback = 1d;
+<TableName>
+| where TimeGenerated > ago(lookback)
+| take 10

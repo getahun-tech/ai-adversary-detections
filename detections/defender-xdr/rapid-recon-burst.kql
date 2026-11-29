@@ -1,0 +1,44 @@
+// =============================================================
+// Name:        Rapid recon command burst
+// ID:          AIA-1-01
+// Platform:    Defender XDR (advanced hunting)
+// Status:      experimental
+// Category:    AIA-1 Machine-speed tempo / AIA-4 Agentic tool-use
+// MITRE ATT&CK: T1082, T1033, T1016, T1057, T1087
+// MITRE ATLAS: n/a
+// Tables:      DeviceProcessEvents
+// Created:     2026-11-29
+//
+// Hypothesis:
+//   An automated or LLM-driven operator runs many distinct discovery
+//   commands from one shell session within seconds. A human typing
+//   or pasting commands rarely sustains this breadth and speed.
+//
+// Known false positives:
+//   Admin/inventory scripts, EDR/RMM tooling, installers, IT
+//   troubleshooting runbooks, red-team exercises.
+//
+// Tuning notes:
+//   Raise minDistinct or shorten window to reduce noise. Exclude known
+//   admin accounts and management tooling via the allowlist below.
+// =============================================================
+let lookback = 1d;
+let window = 2m;
+let minDistinct = 6;
+let allowAccounts = dynamic([]);
+let enumRegex = @"(?i)\b(whoami|hostname|ipconfig|systeminfo|nltest|quser|qwinsta|klist|cmdkey|dsquery|tasklist|netstat|arp\s+-a|route\s+print|net1?\s+(user|group|localgroup|view|accounts|share)|schtasks\s+/query|reg\s+query|wmic|uname|ifconfig|id\b|ps\s+aux)";
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where InitiatingProcessFileName in~ ("cmd.exe", "powershell.exe", "pwsh.exe", "bash", "sh", "zsh", "python.exe", "python3", "node.exe", "wsl.exe")
+| where AccountName !in~ (allowAccounts)
+| where ProcessCommandLine matches regex enumRegex
+| summarize
+    DistinctCommands = dcount(ProcessCommandLine),
+    Commands = make_set(ProcessCommandLine, 50),
+    First = min(Timestamp),
+    Last = max(Timestamp)
+    by DeviceName, AccountName, InitiatingProcessId, InitiatingProcessFileName, Bin = bin(Timestamp, window)
+| extend DurationSec = datetime_diff('second', Last, First)
+| where DistinctCommands >= minDistinct
+| project Bin, DeviceName, AccountName, InitiatingProcessFileName, InitiatingProcessId, DistinctCommands, DurationSec, Commands
+| order by DistinctCommands desc

@@ -1,0 +1,34 @@
+// =============================================================
+// Name:        Local LLM runner execution
+// ID:          AIA-6-02
+// Platform:    Defender XDR (advanced hunting)
+// Status:      experimental
+// Category:    AIA-6 Shadow AI / egress
+// MITRE ATT&CK: T1588.007 (AI tooling), T1059
+// MITRE ATLAS: n/a
+// Tables:      DeviceProcessEvents
+// Created:     2026-11-29
+//
+// Hypothesis:
+//   An attacker who wants an on-host or in-network agent without
+//   calling an external API may run a local model runtime. Local model
+//   runners on servers or non-developer endpoints are unusual.
+//
+// Known false positives:
+//   Developers, data scientists, approved AI pilots.
+//
+// Tuning notes:
+//   Scope to server or non-developer device groups, or allowlist
+//   approved devices below.
+// =============================================================
+let lookback = 7d;
+let allowDevices = dynamic([]);
+let runners = dynamic(["ollama.exe", "ollama", "llama-server.exe", "llama-cli.exe", "koboldcpp.exe", "lms.exe", "llamafile"]);
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where DeviceName !in~ (allowDevices)
+| where FileName in~ (runners)
+    or ProcessCommandLine has ".gguf"
+    or ProcessCommandLine has_any ("ollama run", "ollama serve", "llama-server", "--model-path")
+| project Timestamp, DeviceName, AccountName, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName
+| order by Timestamp desc
