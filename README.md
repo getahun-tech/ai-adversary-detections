@@ -33,11 +33,6 @@ findings/         dated write-ups of each study
 
 | Rule | Platform | Category | Status |
 |------|----------|----------|--------|
-| [Rapid recon command burst](detections/defender-xdr/rapid-recon-burst.kql) | Defender XDR | AIA-1 / AIA-4 | experimental |
-| [LLM API egress from non-browser process](detections/defender-xdr/llm-api-egress-non-browser.kql) | Defender XDR | AIA-6 | experimental |
-| [Local LLM runner execution](detections/defender-xdr/local-llm-runner-execution.kql) | Defender XDR | AIA-6 | experimental |
-| [Machine-regular failed sign-in cadence](detections/sentinel/machine-regular-signin-cadence.kql) | Sentinel | AIA-1 | experimental |
-| [Azure control-plane discovery sweep](detections/sentinel/azure-discovery-sweep.kql) | Sentinel | AIA-4 | experimental |
 | [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel | AIA-4 / AIA-1 | experimental |
 | [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR | AIA-1 | experimental |
 
