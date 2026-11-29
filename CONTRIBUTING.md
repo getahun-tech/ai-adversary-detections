@@ -8,7 +8,7 @@ Contributions of rules, hypotheses, and findings are welcome.
 2. Fill in every header field (hypothesis, ATT&CK/ATLAS mapping, tables, false positives).
 3. Name the file in kebab-case, e.g. `rapid-recon-burst.kql`.
 4. Add the rule to the table in the README.
-5. New rules start as `experimental`.
+5. Test the rule before submitting it.
 
 ## Ground rules
 

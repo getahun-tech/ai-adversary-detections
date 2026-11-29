@@ -31,20 +31,14 @@ findings/         dated write-ups of each study
 
 ## Current rules
 
-| Rule | Platform | Category | Status |
-|------|----------|----------|--------|
-| [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel | AIA-4 / AIA-1 | experimental |
-| [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR | AIA-1 | experimental |
+| Rule | Platform | Category |
+|------|----------|----------|
+| [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel | AIA-4 / AIA-1 |
+| [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR | AIA-1 |
 
 ## Findings
 
 - [Storm-0940 / ARTEX detection notes](findings/2026-11-29-storm-0940-artex-notes.md)
-
-## Rule status
-
-- **experimental**: a hypothesis. Thresholds are starting points and need tuning for your environment.
-- **tested**: validated, with notes in the rule header.
-- **stable**: tuned and in use.
 
 Every rule documents its hypothesis, required tables, and known false positives. Tune thresholds before alerting on them.
 
