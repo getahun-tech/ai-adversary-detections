@@ -1,0 +1,138 @@
+// =============================================================
+// Name:        Chained service-principal compromise within 3 hours (IP-agnostic)
+// ID:          AIA-4-02
+// Platform:    Microsoft Sentinel
+// Status:      experimental
+// Category:    AIA-4 Agentic tool-use patterns / AIA-1 Machine-speed tempo
+// MITRE ATT&CK: T1078.004, T1199, T1098.001, T1098.003, T1087.004, T1580, T1555.006
+// MITRE ATLAS: n/a
+// Tables:      AADServicePrincipalSignInLogs, MicrosoftGraphActivityLogs,
+//              AuditLogs, AzureDiagnostics (Key Vault AuditEvent)
+// Created:     2026-11-29
+// Schedule:    every 1h, lookback 14d (baseline); correlation window 3h
+//
+// Hypothesis:
+//   An autonomous multi-agent framework that compromises a multi-tenant
+//   app reaches privileged access within hours: new-network sign-in,
+//   Graph recon, credential/role changes, Key Vault reads. One signal is
+//   explainable; several DIFFERENT signals on one service principal inside
+//   3 hours rarely are. Correlating behavior per service principal is
+//   independent of attacker IPs, which are transient.
+//   See findings/2026-11-29-storm-0940-artex-notes.md.
+//
+// How it fires:
+//   1. Collect 8 kinds of signals from the last 3h, tagged by SpId.
+//   2. Group by SpId.
+//   3. Alert when >= 2 DIFFERENT signals exist AND at least one is
+//      high-impact (credential added, role assigned, consent/owner change,
+//      bulk Key Vault reads). Low-impact signals only add evidence.
+//
+// Known false positives:
+//   Legitimate deployment pipelines (credential rotation plus role grants),
+//   CSPM/inventory apps (Graph recon), apps moving to new egress networks.
+//
+// Tuning notes:
+//   - Thresholds: Graph recon (5 resource types or 20 x 403), Key Vault
+//     (20 ops across 3 vaults, or any unwrap).
+//   - The 14d baseline scan of AADServicePrincipalSignInLogs is the most
+//     expensive part; keep the schedule at 1h or longer.
+//   - CwAppIds is enrichment only. Add the fourth app ID from the vendor
+//     advisory when confirmed.
+// =============================================================
+let lookback = 3h;
+let baseline = 14d;
+let CwAppIds = dynamic(["506e08f9-6e9a-4da4-942b-a099a03644ae",
+                        "24205314-2b89-4e07-a2a4-579e898a5640",
+                        "0de14c77-b9b0-4137-9360-34878a929827"]);
+let ToolUA = @"(?i)^(python-urllib|python-requests|curl|azure-toolkit)/";
+// App-only Graph calls in the window, shared by signals 2 and 3.
+let GraphAppOnly = materialize(MicrosoftGraphActivityLogs
+    | where TimeGenerated > ago(lookback)
+    | where isempty(UserId) and isnotempty(ServicePrincipalId)
+    | extend GraphResource = tostring(split(replace_regex(tolower(tostring(parse_url(RequestUri).Path)), @"^/(v1\.0|beta)", ""), "/")[1]));
+// SIGNAL 1 - SpnSignInFromNewNetwork (low-impact)
+// Networks are /24 for IPv4, full address for IPv6, so IP rotation inside a block is not "new".
+let SpnSignins = materialize(AADServicePrincipalSignInLogs
+    | where TimeGenerated > ago(baseline) and ResultType == "0"
+    | extend SpId = tostring(ServicePrincipalId)
+    | extend Network = iff(isnotnull(parse_ipv4(IPAddress)),
+                           format_ipv4_mask(IPAddress, 24), tostring(IPAddress)));
+let KnownNetworks = SpnSignins
+    | where TimeGenerated < ago(lookback)
+    | distinct SpId, Network
+    | extend SeenBefore = true;
+let SpsWithHistory = SpnSignins
+    | where TimeGenerated < ago(lookback)
+    | distinct SpId;
+let SigNewNetworkSignin = SpnSignins
+    | where TimeGenerated >= ago(lookback)
+    | join kind=leftouter KnownNetworks on SpId, Network
+    | where isnull(SeenBefore)
+    // A brand-new SP has no baseline, so every network would look new.
+    | where SpId in (SpsWithHistory)
+    | summarize TimeGenerated = min(TimeGenerated), IPs = make_set(IPAddress, 10),
+                Resources = make_set(ResourceDisplayName, 10), AppId = take_any(tostring(AppId))
+              by SpId
+    | project TimeGenerated, SpId, AppId, Signal = "SpnSignInFromNewNetwork",
+              Detail = strcat("SPN sign-in from new network(s): ", strcat_array(IPs, ", "),
+                              " -> ", strcat_array(Resources, ", "));
+// SIGNAL 2 - GraphDirectoryRecon (low-impact)
+let SigGraphRecon = GraphAppOnly
+    | summarize TimeGenerated = min(TimeGenerated), DistinctResources = dcount(GraphResource),
+                Forbidden = countif(ResponseStatusCode == 403), AppId = take_any(AppId)
+              by SpId = tostring(ServicePrincipalId)
+    | where DistinctResources >= 5 or Forbidden >= 20
+    | project TimeGenerated, SpId, AppId = tostring(AppId), Signal = "GraphDirectoryRecon",
+              Detail = strcat(DistinctResources, " Graph resource types, ", Forbidden, " x 403");
+// SIGNAL 3 - GraphScriptedUA (low-impact)
+let SigToolUA = GraphAppOnly
+    | where UserAgent matches regex ToolUA
+    | summarize TimeGenerated = min(TimeGenerated), UAs = make_set(UserAgent, 5), AppId = take_any(AppId)
+              by SpId = tostring(ServicePrincipalId)
+    | project TimeGenerated, SpId, AppId = tostring(AppId), Signal = "GraphScriptedUA",
+              Detail = strcat("UA: ", strcat_array(UAs, ", "));
+// SIGNALS 4-7 - Entra audit changes made BY AN APP
+//   AppCredentialAdded / PrivilegedRoleOrAppRoleAssigned / ConsentOrOwnerChange (high-impact)
+//   IdentityOrPolicyChange (low-impact)
+let SigAudit = AuditLogs
+    | where TimeGenerated > ago(lookback) and Result =~ "success"
+    | extend SpId = tostring(InitiatedBy.app.servicePrincipalId), AppId = tostring(InitiatedBy.app.appId)
+    | where isnotempty(SpId)
+    | extend Signal = case(
+        OperationName has "Certificates and secrets management" or OperationName =~ "Add service principal credentials", "AppCredentialAdded",
+        OperationName in~ ("Add member to role", "Add eligible member to role", "Add app role assignment to service principal"), "PrivilegedRoleOrAppRoleAssigned",
+        OperationName in~ ("Add delegated permission grant", "Consent to application", "Add owner to application", "Add owner to service principal"), "ConsentOrOwnerChange",
+        OperationName has_any ("Update user", "Reset user password", "Add member to group", "Update conditional access policy", "authentication method"), "IdentityOrPolicyChange",
+        "")
+    | where isnotempty(Signal)
+    | project TimeGenerated, SpId, AppId, Signal,
+              Detail = strcat(OperationName, " -> ", tostring(TargetResources[0].displayName));
+// SIGNAL 8 - KeyVaultBulkSecretRead (high-impact)
+// For an app, the Key Vault "oid" claim is its service principal ID.
+// If you use the resource-specific AZKVAuditLogs table instead of AzureDiagnostics,
+// rewrite this block against that schema.
+let SigKeyVault = AzureDiagnostics
+    | where TimeGenerated > ago(lookback)
+    | where ResourceProvider == "MICROSOFT.KEYVAULT" and Category == "AuditEvent"
+    | where OperationName in ("SecretGet", "SecretList", "KeyList", "KeyUnwrap")
+    | extend HttpStatus = toint(column_ifexists("httpStatusCode_d", real(null)))
+    | where ResultSignature =~ "OK" or HttpStatus == 200
+    | extend SpId = tostring(column_ifexists("identity_claim_oid_g", "")),
+             AppId = tostring(column_ifexists("identity_claim_appid_g", ""))
+    | where isnotempty(SpId)
+    | summarize TimeGenerated = min(TimeGenerated), Ops = count(), Vaults = dcount(Resource),
+                Unwraps = countif(OperationName == "KeyUnwrap") by SpId, AppId
+    | where (Ops >= 20 and Vaults >= 3) or Unwraps > 0
+    | project TimeGenerated, SpId, AppId, Signal = "KeyVaultBulkSecretRead",
+              Detail = strcat(Ops, " KV ops across ", Vaults, " vaults, ", Unwraps, " unwraps");
+union SigNewNetworkSignin, SigGraphRecon, SigToolUA, SigAudit, SigKeyVault
+| summarize Signals = make_set(Signal), SignalCount = dcount(Signal),
+            FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+            AppIds = make_set(AppId, 5), Details = make_list(Detail, 30)
+          by SpId
+| where SignalCount >= 2
+| where tostring(Signals) has_any ("AppCredentialAdded", "PrivilegedRoleOrAppRoleAssigned",
+                                   "KeyVaultBulkSecretRead", "ConsentOrOwnerChange")
+| extend MinutesFirstToLastSignal = datetime_diff("minute", LastSeen, FirstSeen),
+         IsConnectWise = tostring(AppIds) has_any (CwAppIds)
+| order by SignalCount desc

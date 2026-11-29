@@ -38,6 +38,12 @@ findings/         dated write-ups of each study
 | [Local LLM runner execution](detections/defender-xdr/local-llm-runner-execution.kql) | Defender XDR | AIA-6 | experimental |
 | [Machine-regular failed sign-in cadence](detections/sentinel/machine-regular-signin-cadence.kql) | Sentinel | AIA-1 | experimental |
 | [Azure control-plane discovery sweep](detections/sentinel/azure-discovery-sweep.kql) | Sentinel | AIA-4 | experimental |
+| [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel | AIA-4 / AIA-1 | experimental |
+| [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR | AIA-1 | experimental |
+
+## Findings
+
+- [Storm-0940 / ARTEX detection notes](findings/2026-11-29-storm-0940-artex-notes.md)
 
 ## Rule status
 
