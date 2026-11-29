@@ -2,7 +2,7 @@
 
 Research and KQL detection rules for **AI-orchestrated and AI-powered adversary behavior**.
 
-AI-driven attackers rarely leave an "AI" signature. This project looks for the *behavioral tells* that separate an automated, LLM-driven operator from a human one, and for abuse of AI tooling inside your own environment. Findings and rules are published here for defenders.
+Findings and KQL detection rules for Microsoft Sentinel and Defender XDR, published here for defenders.
 
 > **Defensive only.** This repo contains detections, hypotheses, and analysis. It does not contain offensive agent code or attack playbooks.
 
