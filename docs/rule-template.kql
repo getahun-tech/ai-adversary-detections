@@ -1,8 +1,6 @@
 // =============================================================
 // Name:        <short descriptive name>
-// ID:          <AIA-category>-<nn>
 // Platform:    Microsoft Sentinel | Defender XDR
-// Category:    <AIA-1 .. AIA-6>
 // MITRE ATT&CK: <Txxxx.xxx>
 // MITRE ATLAS:  <AML.Txxxx or n/a>
 // Tables:      <tables used>

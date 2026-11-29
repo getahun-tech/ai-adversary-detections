@@ -6,19 +6,6 @@ AI-driven attackers rarely leave an "AI" signature. This project looks for the *
 
 > **Defensive only.** This repo contains detections, hypotheses, and analysis. It does not contain offensive agent code or attack playbooks.
 
-## Behavior categories
-
-| ID | Category | What we look for |
-|----|----------|------------------|
-| AIA-1 | Machine-speed tempo | Enumeration and recon chained faster than a human types |
-| AIA-2 | Adaptive retry loops | Failure immediately followed by a syntax/tool variant |
-| AIA-3 | LLM-generated artifacts | Verbose commented scripts, uniform naming, polished lures |
-| AIA-4 | Agentic tool-use patterns | Broad, consistent, cleanly sequenced discovery in one session |
-| AIA-5 | Abuse of enterprise AI | Prompt injection paths, agent over-permissioning, exfil via AI connectors |
-| AIA-6 | Shadow AI / egress | Unexpected traffic to LLM APIs, local model runners |
-
-Mappings use [MITRE ATT&CK](https://attack.mitre.org/) and [MITRE ATLAS](https://atlas.mitre.org/).
-
 ## Layout
 
 ```
@@ -31,10 +18,10 @@ findings/         dated write-ups of each study
 
 ## Current rules
 
-| Rule | Platform | Category |
-|------|----------|----------|
-| [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel | AIA-4 / AIA-1 |
-| [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR | AIA-1 |
+| Rule | Platform |
+|------|----------|
+| [Chained service-principal compromise within 3 hours](detections/sentinel/chained-sp-compromise-3h.kql) | Sentinel |
+| [High-velocity password spray](detections/defender-xdr/high-velocity-password-spray.kql) | Defender XDR |
 
 ## Findings
 

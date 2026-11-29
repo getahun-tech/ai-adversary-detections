@@ -1,8 +1,6 @@
 // =============================================================
 // Name:        Chained service-principal compromise within 3 hours (IP-agnostic)
-// ID:          AIA-4-02
 // Platform:    Microsoft Sentinel
-// Category:    AIA-4 Agentic tool-use patterns / AIA-1 Machine-speed tempo
 // MITRE ATT&CK: T1078.004, T1199, T1098.001, T1098.003, T1087.004, T1580, T1555.006
 // MITRE ATLAS: n/a
 // Tables:      AADServicePrincipalSignInLogs, MicrosoftGraphActivityLogs,
