@@ -115,8 +115,7 @@ let SigKeyVault = AzureDiagnostics
     | where TimeGenerated > ago(lookback)
     | where ResourceProvider == "MICROSOFT.KEYVAULT" and Category == "AuditEvent"
     | where OperationName in ("SecretGet", "SecretList", "KeyList", "KeyUnwrap")
-    | extend HttpStatus = toint(column_ifexists("httpStatusCode_d", real(null)))
-    | where ResultSignature =~ "OK" or HttpStatus == 200
+    | where ResultSignature =~ "OK" or toint(httpStatusCode_d) == 200
     | extend SpId = tostring(column_ifexists("identity_claim_oid_g", "")),
              AppId = tostring(column_ifexists("identity_claim_appid_g", ""))
     | where isnotempty(SpId)
@@ -133,6 +132,6 @@ union SigNewNetworkSignin, SigGraphRecon, SigToolUA, SigAudit, SigKeyVault
 | where SignalCount >= 2
 | where tostring(Signals) has_any ("AppCredentialAdded", "PrivilegedRoleOrAppRoleAssigned",
                                    "KeyVaultBulkSecretRead", "ConsentOrOwnerChange")
-| extend MinutesFirstToLastSignal = datetime_diff("minute", LastSeen, FirstSeen),
+| extend MinutesToPrivilege = datetime_diff("minute", LastSeen, FirstSeen),
          IsConnectWise = tostring(AppIds) has_any (CwAppIds)
-| order by SignalCount desc
+| order by SignalCount desc;
